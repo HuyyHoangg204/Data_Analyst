@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dự đoán Doanh thu Quán Cà phê</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen flex flex-col items-center p-4 sm:p-6">
+  <div class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl p-6 sm:p-8 mt-8">
+    <div class="text-center mb-8">
+      <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 mb-2">
+        ☕ Dự đoán Doanh thu Quán Cà phê
+      </h1>
+      <p class="text-gray-600 text-sm sm:text-base">
+        Nhập thông tin để dự đoán doanh thu theo ngày
+      </p>
+    </div>
+    
+    <div id="predictSection">
+      <form id="predictForm" class="space-y-5">
+        <div>
+          <label for="quantity" class="block text-sm font-medium text-gray-700 mb-2">
+            📦 Tổng số lượng bán trong ngày (Quantity)
+          </label>
+          <input
+            type="number"
+            name="Quantity"
+            id="quantity"
+            required
+            min="0"
+            step="1"
+            class="mt-1 w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-lg"
+            placeholder="Ví dụ: 150"
+          />
+          <p class="mt-1 text-xs text-gray-500">Tổng số sản phẩm bán được trong ngày</p>
+        </div>
+        
+        <div>
+          <label for="price_per_unit" class="block text-sm font-medium text-gray-700 mb-2">
+            💰 Giá trung bình mỗi đơn vị (Price Per Unit)
+          </label>
+          <input
+            type="number"
+            name="Price Per Unit"
+            id="price_per_unit"
+            required
+            min="0"
+            step="0.01"
+            class="mt-1 w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-lg"
+            placeholder="Ví dụ: 3.5"
+          />
+          <p class="mt-1 text-xs text-gray-500">Giá trung bình của mỗi sản phẩm (USD hoặc VND)</p>
+        </div>
+        
+        <button
+          type="submit"
+          id="predictBtn"
+          class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 rounded-lg font-semibold text-lg hover:from-blue-700 hover:to-indigo-700 transition-all transform hover:scale-105 flex items-center justify-center shadow-lg"
+        >
+          <span id="predict-btn-text">🔮 Dự đoán Doanh thu</span>
+          <svg id="predictSpinner" class="hidden h-5 w-5 ml-2 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+        </button>
+      </form>
+    </div>
+    
+    <div id="result" class="mt-6 hidden">
+      <div id="predictResult" class="bg-gradient-to-r from-green-50 to-emerald-50 p-6 rounded-lg border-2 border-green-200">
+        <h3 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+          <span class="mr-2">✅</span> Kết quả dự báo
+        </h3>
+        <div class="bg-white p-6 rounded-lg text-center border border-gray-200 shadow-inner">
+          <p id="predict-text" class="text-2xl font-bold text-green-600 mb-2"></p>
+          <div id="predict-details" class="text-sm text-gray-600 mt-4 space-y-1"></div>
+        </div>
+      </div>
+    </div>
+    
+    <div id="error" class="mt-6 hidden">
+      <div class="bg-red-50 p-6 rounded-lg text-center border-2 border-red-200">
+        <p id="error-text" class="text-sm text-red-600 font-medium"></p>
+      </div>
+    </div>
+  </div>
+  
+  <footer class="mt-8 text-center text-gray-600 text-sm">
+    <p>Phân tích và Dự đoán Doanh thu Quán Cà phê</p>
+  </footer>
+  
+  <script>
+    const predictForm = document.getElementById('predictForm');
+    const predictBtn = document.getElementById('predictBtn');
+    const predictBtnText = document.getElementById('predict-btn-text');
+    const predictSpinner = document.getElementById('predictSpinner');
+    const resultDiv = document.getElementById('result');
+    const predictResult = document.getElementById('predictResult');
+    const predictText = document.getElementById('predict-text');
+    const predictDetails = document.getElementById('predict-details');
+    const errorDiv = document.getElementById('error');
+    const errorText = document.getElementById('error-text');
+
+    function resetUI() {
+      resultDiv.classList.add('hidden');
+      predictResult.classList.add('hidden');
+      errorDiv.classList.add('hidden');
+      predictText.textContent = '';
+      predictDetails.textContent = '';
+    }
+
+    function toggleLoading(button, spinner, textElement, isLoading, loadingText) {
+      button.disabled = isLoading;
+      textElement.textContent = isLoading ? loadingText : '🔮 Dự đoán Doanh thu';
+      spinner.classList.toggle('hidden', !isLoading);
+      if (isLoading) {
+        button.classList.add('opacity-75', 'cursor-not-allowed');
+      } else {
+        button.classList.remove('opacity-75', 'cursor-not-allowed');
+      }
+    }
+
+    function formatNumber(num) {
+      return new Intl.NumberFormat('vi-VN').format(num);
+    }
+
+
+    predictForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      resetUI();
+      toggleLoading(predictBtn, predictSpinner, predictBtnText, true, '⏳ Đang dự đoán...');
+      
+      try {
+        const form = e.target;
+        
+        const data = {
+          "Quantity": parseFloat(form['Quantity'].value),
+          "Price Per Unit": parseFloat(form['Price Per Unit'].value)
+        };
+        
+        // Validation
+        if (data.Quantity <= 0 || data["Price Per Unit"] <= 0) {
+          throw new Error('Số lượng và giá phải lớn hơn 0');
+        }
+        
+        const response = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || `Lỗi: ${response.status} ${response.statusText}`);
+        }
+        
+        const result = await response.json();
+        
+        if (result.error) {
+          throw new Error(result.error);
+        }
+        
+        // Hiển thị kết quả
+        resultDiv.classList.remove('hidden');
+        predictResult.classList.remove('hidden');
+        predictText.textContent = `💰 ${formatNumber(result.prediction)} VND`;
+        
+        // Hiển thị chi tiết
+        predictDetails.innerHTML = `
+          <div class="grid grid-cols-2 gap-4 mt-4 pt-4 border-t border-gray-200">
+            <div>
+              <p class="text-xs text-gray-500">Số lượng</p>
+              <p class="font-semibold">${formatNumber(result.quantity)}</p>
+            </div>
+            <div>
+              <p class="text-xs text-gray-500">Giá trung bình</p>
+              <p class="font-semibold">${formatNumber(result.price_per_unit)} VND</p>
+            </div>
+          </div>
+        `;
+        
+      } catch (err) {
+        errorText.textContent = `❌ ${err.message}. Vui lòng thử lại.`;
+        errorDiv.classList.remove('hidden');
+      } finally {
+        toggleLoading(predictBtn, predictSpinner, predictBtnText, false);
+      }
+    });
+  </script>
+</body>
+</html>
+
